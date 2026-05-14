@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>末日生存 - 活死人之地</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script>
+tailwind.config = {
+  theme: { extend: {
+    colors: {
+      blood: '#8B0000', darkb: '#290000', toxic: '#335533',
+      sick: '#5F4848', dead: '#111', glow: '#ff0606'
+    }
+  } }
+}
+</script>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #0a0a0a;
+  color: #e0e0e0;
+  font-family: system-ui, sans-serif;
+  position: relative;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, transparent 60%, rgba(0,0,0,0.9)),
+  url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAQklEQVQYlWNgYGD4z8DAwMgABXAGNgGwSgwVAFbmAgXQdISfAAAAAElFTkSuQmCC');
+  opacity: 0.12;
+  z-index: -1;
+}
+.scanline { position: relative; }
+.scanline::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(transparent 0px, transparent 1px, rgba(0,0,0,0.3) 1px, rgba(0,0,0,0.3) 2px);
+  pointer-events: none;
+  z-index: 1;
+}
+.blood-fade { animation: bloodPulse 2s infinite ease-in-out; }
+@keyframes bloodPulse {
+  0%,100% { opacity: 1; } 50% { opacity: 0.7; }
+}
+.danger-pulse {
+  animation: danger 1.2s infinite alternate;
+}
+@keyframes danger {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.4); }
+}
+.hidden { display: none !important; }
+.btn {
+  @apply bg-dead border border-blood/40 text-gray-300 py-2 px-3 rounded-md text-sm transition-all;
+}
+.btn:hover {
+  @apply bg-blood/20 border-blood text-white;
+}
+.btn-primary {
+  @apply bg-blood/80 border-blood text-white;
+}
+.btn-success {
+  @apply bg-toxic/70 border-green-900 text-white;
+}
+.bar {
+  height: 6px;
+  border-radius: 99px;
+  background: #111;
+  overflow: hidden;
+  margin: 2px 0;
+  position: relative;
+}
+.bar-fill {
+  height: 100%;
+  transition: width 0.3s ease;
+  background: linear-gradient(90deg, #440000, #aa0000);
+  position: relative;
+}
+.bar-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255,0,0,0.2);
+  mix-blend: screen;
+}
+.card {
+  @apply relative bg-dead/90 border border-blood/40 rounded-lg p-3 mb-3 overflow-hidden scanline;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ff000066, transparent);
+}
+.fixed-bar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: #000;
+  border-top: 1px solid #ff000033;
+  padding: 8px;
+  display: flex;
+  gap: 8px;
+  z-index: 90;
+}
+.notice {
+  position: fixed;
+  top: 10px; right: 10px;
+  padding: 8px 12px;
+  background: #111;
+  color: #ff4444;
+  border: 1px solid #ff000066;
+  border-radius: 6px;
+  z-index: 999;
+  animation: slide 0.3s;
+}
+@keyframes slide {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.inventory-item {
+  @apply bg-dead border border-blood/30 p-2 rounded flex items-center justify-between cursor-pointer text-sm;
+}
+.inventory-item:hover {
+  @apply bg-blood/20 border-blood/60;
+}
+.equip {
+  @apply border-red-500/60 bg-red-900/30;
+}
+.quest-active {
+  @apply border-l-2 border-red-500 pl-2 py-1 text-red-300 text-sm;
+}
+.zombie-fog {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(40,0,0,0.3), transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.3;
+}
+/* LOGO开场样式 */
+#logo-intro {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+}
+.logo-text {
+  font-size: 72px;
+  color: #ff0000;
+  font-weight: bold;
+  text-shadow: 0 0 12px #ff0000;
+  animation: fadeLogo 5s ease forwards;
+}
+.logo-sub {
+  font-size: 10px;
+  color: #fff;
+  margin-top: 6px;
+}
+@keyframes fadeLogo {
+  0% { opacity: 0; transform: scale(0.8); }
+  20% { opacity: 1; transform: scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* 登录界面样式 */
+.login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.login-card {
+  width: 100%;
+  max-width: 320px;
+  background: #111;
+  border: 1px solid #ff000066;
+  border-radius: 10px;
+  padding: 24px;
+  text-align: center;
+}
+.login-input {
+  width: 100%;
+  background: #222;
+  border: 1px solid #ff000055;
+  color: #fff;
+  padding: 10px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+  outline: none;
+}
+</style>
+</head>
+<body class="min-h-screen text-gray-100">
+<div class="zombie-fog"></div>
+
+<!-- 5秒LOGO开场 -->
+<div id="logo-intro">
+  <div class="logo-text">ZOMBIE</div>
+  <div class="logo-sub">张某某制作</div>
+</div>
+
+<!-- 登录注册界面 -->
+<div id="login-screen" class="hidden login-wrap">
+  <div class="login-card">
+    <h2 class="text-red-500 text-xl font-bold mb-5">幸存者登入系统</h2>
+    <input type="text" id="accName" class="login-input" placeholder="请输入用户名">
+    <input type="password" id="accPwd" class="login-input" placeholder="请输入密码">
+    <button id="regBtn" class="btn w-full mb-2">注册账号</button>
+    <button id="loginBtn" class="btn btn-primary w-full">登入游戏</button>
+    <p class="text-xs text-gray-500 mt-4">账号数据本地保存，清理缓存会丢失</p>
+  </div>
+</div>
+
+<!-- 游戏开始选择界面 -->
+<div id="start-page" class="hidden min-h-screen flex flex-col items-center justify-center p-4 text-center scanline">
+  <h1 class="text-4xl text-red-600 font-bold mb-2 blood-fade">末日生存</h1>
+  <p class="text-red-300/70 mb-6">活死人之地 · 恐惧版</p>
+  <div class="w-full max-w-xs flex flex-col gap-3">
+    <button id="newGameBtn" class="btn btn-primary py-3"><i class="fas fa-brain mr-1"></i> 新建生存档案</button>
+    <button id="continueGameBtn" class="btn py-3 opacity-50" disabled><i class="fas fa-save mr-1"></i> 继续上次存档</button>
+  </div>
+</div>
+
+<!-- 游戏主界面 -->
+<div id="game-main" class="hidden pb-20">
+  <div class="bg-dead border-b border-blood/30 p-2 flex justify-between items-center text-sm">
+    <div class="text-red-300"><i class="fas fa-skull-crossbones text-red-500 mr-1"></i> 幸存者 Lv<span id="lv">1</span></div>
+    <div class="flex gap-4 text-xs">
+      <div>天 <span id="day" class="text-red-500 danger-pulse">1</span></div>
+      <div id="time" class="text-gray-400">早晨</div>
+    </div>
+  </div>
+
+  <div class="p-2 max-w-lg mx-auto">
+    <div class="card">
+      <div class="grid grid-cols-3 gap-1.5 text-xs">
+        <div class="bg-dead/70 rounded p-1.5 flex items-center gap-1">❤️ 生命 <span id="hp">100/100</span></div>
+        <div class="bg-dead/70 rounded p-1.5 flex items-center gap-1">⚡ 体力 <span id="en">100/100</span></div>
+        <div class="bg-dead/70 rounded p-1.5 flex items-center gap-1">🍖 饥饿 <span id="hu">100</span></div>
+        <div class="bg-dead/70 rounded p-1.5 flex items-center gap-1">💧 口渴 <span id="th">100</span></div>
+        <div class="bg-dead/70 rounded p-1.5 flex items-center gap-1">🧬 感染 <span id="inf">0%</span></div>
+        <div class="bg-dead/70 rounded p-1.5 flex items-center gap-1">📊 攻<span id="showAtk">10</span> 防<span id="showDf">3</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="font-bold text-red-400 mb-2 flex items-center">
+        <i class="fas fa-scroll text-red-500 mr-1"></i> 主线任务
+      </div>
+      <div id="quest-box" class="text-xs space-y-2 max-h-28 overflow-y-auto">
+        <div class="quest-active">加载生存目标...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex justify-between items-center">
+        <div class="font-bold text-red-400 flex items-center"><i class="fas fa-home text-red-500 mr-1"></i> 避难所</div>
+        <div class="text-xs">Lv.<span id="base-lv">0</span></div>
+      </div>
+      <div class="text-xs">防御 <span id="base-def">0</span></div>
+      <div class="bar"><div id="def-bar" class="bar-fill" style="width:0%;background:#003366"></div></div>
+      <div class="text-xs text-gray-400">状态：<span id="base-status">未建立</span></div>
+      <div class="grid grid-cols-2 gap-2 mt-2">
+        <button id="build-base" class="btn btn-success">建造避难所</button>
+        <button id="up-base" class="btn btn-primary">升级防御</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="font-bold text-red-400 mb-2 flex items-center">
+        <i class="fas fa-backpack text-red-500 mr-1"></i> 装备
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-2 text-xs">
+        <div>武器 <span id="wep" class="text-red-300">无</span></div>
+        <div>防具 <span id="arm" class="text-red-300">无</span></div>
+        <div>头盔 <span id="hel" class="text-red-300">无</span></div>
+      </div>
+      <div class="space-y-1 max-h-24 overflow-y-auto" id="inv"></div>
+    </div>
+
+    <div class="card">
+      <div class="flex justify-between items-center mb-1">
+        <div class="font-bold text-red-300" id="loc">废弃医院</div>
+        <div id="danger" class="text-red-500 danger-pulse"><i class="fas fa-skull"></i><i class="fas fa-skull"></i><i class="fas fa-skull"></i></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="search" class="btn"><i class="fas fa-search mr-1"></i> 搜索</button>
+        <button id="fight" class="btn btn-primary"><i class="fas fa-crosshairs mr-1"></i> 战斗</button>
+        <button id="rest" class="btn"><i class="fas fa-bed mr-1"></i> 休息</button>
+        <button id="craft" class="btn"><i class="fas fa-tools mr-1"></i> 制作</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="font-bold text-red-400 mb-1 flex items-center"><i class="fas fa-box text-red-500 mr-1"></i> 物资</div>
+      <div class="grid grid-cols-2 text-xs gap-1">
+        <div>🍖食物 <span id="f">5</span></div>
+        <div>💧水 <span id="w">5</span></div>
+        <div>💊药品 <span id="m">3</span></div>
+        <div>🧱材料 <span id="mat">8</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="font-bold text-red-400 mb-1 flex items-center"><i class="fas fa-sticky-note text-red-500 mr-1"></i> 生存日志</div>
+      <div class="text-xs h-32 overflow-y-auto text-gray-400" id="log">
+        <div>你在废弃医院中醒来...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fixed-bar">
+    <button id="map" class="btn flex-1"><i class="fas fa-map mr-1"></i> 地图</button>
+    <button id="save" class="btn flex-1"><i class="fas fa-save mr-1"></i> 保存存档</button>
+  </div>
+</div>
+
+<!-- 地图弹窗 -->
+<div id="map-ui" class="hidden fixed inset-0 bg-black/95 z-99 p-4">
+  <div class="bg-dead border border-blood/40 rounded-lg p-4 max-w-sm mx-auto">
+    <div class="flex justify-between mb-3 text-red-300">
+      <div class="font-bold">污染地图</div><button id="map-close" class="text-red-400">✕</button>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <button data="hospital" class="btn btn-primary">医院</button>
+      <button data="supermarket" class="btn">超市</button>
+      <button data="school" class="btn">学校</button>
+      <button data="gas" class="btn">加油站</button>
+    </div>
+  </div>
+</div>
+
+<!-- 战斗弹窗 -->
+<div id="combat" class="hidden fixed inset-0 bg-black/97 z-99 p-4 scanline">
+  <div class="bg-dead border border-blood rounded-lg p-4 max-w-sm mx-auto">
+    <div class="font-bold text-center mb-3 text-red-500 blood-fade">恐惧遭遇战</div>
+    <div id="enemy-name" class="text-center text-red-300">丧尸</div>
+    <div class="text-xs">生命 <span id="eh">50/50</span>
+      <div class="bar"><div id="eh-bar" class="bar-fill"></div></div>
+    </div>
+    <div class="grid grid-cols-3 gap-2 my-2">
+      <button id="atk" class="btn btn-primary">攻击</button>
+      <button id="flee" class="btn">逃跑</button>
+    </div>
+    <div class="text-xs h-20 overflow-y-auto bg-dead p-2 rounded text-red-200" id="clog"></div>
+  </div>
+</div>
+
+<!-- 制作台弹窗 -->
+<div id="craft-ui" class="hidden fixed inset-0 bg-black/92 z-99 p-4">
+  <div class="bg-dead border border-blood/40 rounded-lg p-4 max-w-sm mx-auto">
+    <div class="flex justify-between mb-2 text-red-300">
+      <div>制作台</div>
+      <button id="craft-close" class="text-red-400">✕</button>
+    </div>
+    <button class="btn w-full mb-1" id="make-bat">棒球棍</button>
+    <button class="btn w-full mb-1" id="make-knife">菜刀</button>
+    <button class="btn w-full mb-1" id="make-armor">简易护甲</button>
+    <button class="btn w-full mb-1" id="make-helmet">头盔</button>
+  </div>
+</div>
+
+<audio id="bgm" loop>
+  <source src="https://www.kozco.com/audio/horror-atmosphere.wav">
+<audio id="heartbeat">
+  <source src="https://www.soundjay.com/heartbeat/sounds/heartbeat-03.wav">
+<audio id="zombie-groan">
+  <source src="https://www.soundjay.com/human/sounds/zombie-groan-02.wav">
+<audio id="zombie-attack">
+  <source src="https://www.soundjay.com/human/sounds/zombie-attack-02.wav">
+<audio id="hit-sound">
+  <source src="https://www.soundjay.com/hits/sounds/punch-or-hit-09.wav">
+
+<script>
+// ========== 账号登录系统 ==========
+const AccountSystem = {
+  currentUser: "",
+  // 注册账号
+  register(){
+    let name = document.getElementById("accName").value.trim();
+    let pwd = document.getElementById("accPwd").value.trim();
+    if(!name || !pwd) return alert("请填写完整用户名和密码！");
+    let userData = JSON.parse(localStorage.getItem("userAll") || "{}");
+    if(userData[name]) return alert("该用户名已被注册！");
+    userData[name] = {pwd: pwd};
+    localStorage.setItem("userAll", JSON.stringify(userData));
+    alert("注册成功，请前往登录！");
+  },
+  // 登录账号
+  login(){
+    let name = document.getElementById("accName").value.trim();
+    let pwd = document.getElementById("accPwd").value.trim();
+    if(!name || !pwd) return alert("请填写账号密码！");
+    let userData = JSON.parse(localStorage.getItem("userAll") || "{}");
+    if(!userData[name] || userData[name].pwd !== pwd) return alert("账号或密码错误！");
+    
+    this.currentUser = name;
+    localStorage.setItem("lastLoginUser", name);
+    // 页面跳转：登录页 → 开始选择页
+    document.getElementById("login-screen").classList.add("hidden");
+    document.getElementById("start-page").classList.remove("hidden");
+    // 检测是否有该账号存档
+    let saveData = localStorage.getItem("gameSave_" + name);
+    if(saveData){
+      document.getElementById("continueGameBtn").disabled = false;
+      document.getElementById("continueGameBtn").classList.remove("opacity-50");
+    }
+  },
+  // 自动登录检测
+  autoCheckLogin(){
+    let lastUser = localStorage.getItem("lastLoginUser");
+    if(lastUser){
+      this.currentUser = lastUser;
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("start-page").classList.remove("hidden");
+      let saveData = localStorage.getItem("gameSave_" + lastUser);
+      if(saveData){
+        document.getElementById("continueGameBtn").disabled = false;
+        document.getElementById("continueGameBtn").classList.remove("opacity-50");
+      }
+    }
+  }
+};
+
+// ========== 音效管理 ==========
+const AudioManage = {
+  bgm: document.getElementById("bgm"),
+  heartbeat: document.getElementById("heartbeat"),
+  groan: document.getElementById("zombie-groan"),
+  attack: document.getElementById("zombie-attack"),
+  hit: document.getElementById("hit-sound"),
+  play(name){
+    this[name]?.play().catch(()=>{});
+  },
+  stop(name){
+    this[name]?.pause();
+    this[name].currentTime = 0;
+  }
+};
+
+// ========== 页面开场时序控制 ==========
+setTimeout(()=>{
+  document.getElementById("logo-intro").classList.add("hidden");
+  AccountSystem.autoCheckLogin();
+  if(!AccountSystem.currentUser){
+    document.getElementById("login-screen").classList.remove("hidden");
+  }
+},5000);
+
+// ========== 游戏核心逻辑 ==========
+const SurviveGame = {
+  player: {hp:100,maxHp:100,en:100,hu:100,th:100,inf:0,lv:1,exp:10,atk:10,df:3},
+  item: {food:5,water:5,medicine:3,material:8},
+  base: {lv:0,def:0,maxDef:50,unlocked:false},
+  inventory: [{type:"weapon",name:"棒球棍",atk:5},{type:"armor",name:"布衣",df:1}],
+  equip: {weapon:null,armor:null,helmet:null},
+  day:1, time:"morning", enemy:null, questStep:0, kill:0, loc:"hospital",
+
+  quests: [
+    {name:"第一章：苏醒",desc:"在废弃医院醒来，先确保生存。",obj:"收集食物×3，水×3",check:()=>SurviveGame.item.food>=3&&SurviveGame.item.water>=3,reward:()=>{SurviveGame.item.material+=5;SurviveGame.player.exp+=30;}},
+    {name:"第二章：探索",desc:"周边一定有更多物资。",obj:"前往超市废墟",check:()=>SurviveGame.loc=="supermarket",reward:()=>{SurviveGame.inventory.push({type:"weapon",name:"手枪",atk:15});}},
+    {name:"第三章：威胁",desc:"清除游荡的丧尸。",obj:"击杀丧尸×3",check:()=>SurviveGame.kill>=3,reward:()=>{SurviveGame.item.medicine+=5;SurviveGame.player.maxHp+=10;}},
+    {name:"第四章：家园",desc:"建立安全避难所。",obj:"建造基地并升至Lv.2",check:()=>SurviveGame.base.unlocked&&SurviveGame.base.lv>=2,reward:()=>{SurviveGame.item.material+=20;SurviveGame.player.df+=3;}},
+    {name:"最终章：希望",desc:"坚守阵地，等待救援。",obj:"生存≥10天，防御≥50",check:()=>SurviveGame.day>=10&&SurviveGame.base.def>=50,reward:()=>SurviveGame.showNotice("🎉 你成功等到救援，生存通关！")}
+  ],
+
+  addLog(text){
+    let logDom = document.getElementById("log");
+    let timeText = this.time === "morning" ? "早晨" : "夜晚";
+    logDom.innerHTML = `<div>[第${this.day}天 ${timeText}] ${text}</div>` + logDom.innerHTML;
+  },
+  updateQuestUI(){
+    let questBox = document.getElementById("quest-box");
+    let nowQuest = this.quests[this.questStep];
+    if(!nowQuest){
+      questBox.innerHTML = `<div class="text-green-400">✅ 所有主线任务已完成</div>`;
+      return;
+    }
+    let isFinish = nowQuest.check();
+    questBox.innerHTML = `
+      <div class="${isFinish ? 'quest-active' : 'text-gray-300'}">
+        ${nowQuest.name}<br>${nowQuest.desc}<br>目标：${nowQuest.obj} ${isFinish?'✅已完成':'⏳进行中'}
+      </div>
+    `;
+    if(isFinish){
+      this.questStep++;
+      nowQuest.reward();
+      this.addLog(`✅完成主线任务：${nowQuest.name}`);
+      this.showNotice("主线任务完成，领取奖励！");
+    }
+  },
+  refreshAllUI(){
+    document.getElementById("lv").innerText = this.player.lv;
+    document.getElementById("day").innerText = this.day;
+    document.getElementById("time").innerText = this.time === "morning" ? "早晨" : "夜晚";
+    document.getElementById("hp").innerText = `${this.player.hp}/${this.player.maxHp}`;
+    document.getElementById("en").innerText = this.player.en;
+    document.getElementById("hu").innerText = this.player.hu;
+    document.getElementById("th").innerText = this.player.th;
+    document.getElementById("inf").innerText = this.player.inf + "%";
+    document.getElementById("f").innerText = this.item.food;
+    document.getElementById("w").innerText = this.item.water;
+    document.getElementById("m").innerText = this.item.medicine;
+    document.getElementById("mat").innerText = this.item.material;
+
+    let totalAtk = this.player.atk + (this.equip.weapon?.atk || 0);
+    let totalDef = this.player.df + (this.equip.armor?.df || 0) + (this.equip.helmet?.df || 0);
+    document.getElementById("showAtk").innerText = totalAtk;
+    document.getElementById("showDf").innerText = totalDef;
+
+    document.getElementById("wep").innerText = this.equip.weapon?.name || "无";
+    document.getElementById("arm").innerText = this.equip.armor?.name || "无";
+    document.getElementById("hel").innerText = this.equip.helmet?.name || "无";
+
+    let invDom = document.getElementById("inv");
+    invDom.innerHTML = "";
+    const iconMap = {weapon:"⚔️",armor:"🛡️",helmet:"🎩"};
+    this.inventory.forEach((item,idx)=>{
+      let div = document.createElement("div");
+      div.className = "inventory-item";
+      let attrText = item.atk ? `+${item.atk}攻击` : item.df ? `+${item.df}防御` : "";
+      div.innerHTML = `${iconMap[item.type]||'📦'} ${item.name} ${attrText}`;
+      if(this.equip[item.type] === item) div.classList.add("equip");
+      div.onclick = ()=>{
+        this.equip[item.type] = this.equip[item.type] === item ? null : item;
+        this.addLog(this.equip[item.type] ? `装备了${item.name}` : `卸下了${item.name}`);
+        this.refreshAllUI();
+      };
+      invDom.appendChild(div);
+    });
+
+    document.getElementById("base-lv").innerText = this.base.lv;
+    document.getElementById("base-def").innerText = this.base.def;
+    document.getElementById("def-bar").style.width = `${this.base.def / this.base.maxDef * 100}%`;
+    let baseStatusText = "未建立";
+    if(this.base.unlocked){
+      baseStatusText = this.base.lv === 1 ? "简易避难所" : this.base.lv ===2 ? "安全防护屋" : "坚固生存堡垒";
+    }
+    document.getElementById("base-status").innerText = baseStatusText;
+    this.updateQuestUI();
+  },
+  buildSafeHouse(){
+    if(this.base.unlocked) return this.showNotice("你已经建造过避难所了！");
+    if(this.item.material < 10) return this.showNotice("材料不足，需要10个建造材料！");
+    this.item.material -= 10;
+    this.base = {lv:1,def:20,maxDef:50,unlocked:true};
+    this.addLog("成功搭建专属生存避难所");
+    this.refreshAllUI();
+  },
+  upgradeBaseDef(){
+    if(!this.base.unlocked) return this.showNotice("请先建造避难所！");
+    if(this.base.lv >= 3) return this.showNotice("避难所已达到最高等级！");
+    let needMat = this.base.lv * 15 + 10;
+    if(this.item.material < needMat) return this.showNotice(`升级材料不足，需要${needMat}个材料！`);
+    this.item.material -= needMat;
+    this.base.lv += 1;
+    this.base.maxDef += 30;
+    this.base.def = this.base.maxDef;
+    this.player.maxHp += 10;
+    this.addLog(`避难所升级至Lv.${this.base.lv}，防御大幅提升`);
+    this.refreshAllUI();
+  },
+  searchResource(){
+    if(this.player.en < 10) return this.showNotice("体力不足，无法外出搜索！");
+    this.player.en -= 10;
+    let resType = ["food","water","material"][Math.floor(Math.random()*3)];
+    this.item[resType] ++;
+    let resName = {food:"食物",water:"饮用水",material:"建造材料"}[resType];
+    this.addLog(`外出搜索，找到了${resName}x1`);
+    this.timeFlow();
+  },
+  timeFlow(){
+    this.player.hu = Math.max(0, this.player.hu - 2);
+    this.player.th = Math.max(0, this.player.th - 3);
+    if(this.player.hu <= 0) this.player.hp -= 2;
+    if(this.player.th <= 0) this.player.hp -= 3;
+    if(this.player.inf > 0) this.player.hp -= 1;
+    if(this.player.hp <= 0){
+      this.gameOver();
+      return;
+    }
+    this.time = this.time === "morning" ? "night" : "morning";
+    if(this.time === "morning"){
+      this.day ++;
+      if(this.base.unlocked){
+        this.item.food += this.base.lv;
+        this.item.water += this.base.lv;
+        if(Math.random() < 0.3) this.base.def = Math.max(0, this.base.def - 5);
+      }
+    }
+    this.refreshAllUI();
+  },
+  startFight(){
+    let zombieList = [
+      {name:"普通丧尸",hp:50,atk:6},
+      {name:"狂奔感染者",hp:40,atk:9},
+      {name:"变异憎恶",hp:80,atk:12}
+    ];
+    this.enemy = zombieList[Math.floor(Math.random() * zombieList.length)];
+    AudioManage.play("groan");
+    document.getElementById("combat").classList.remove("hidden");
+    document.getElementById("enemy-name").innerText = this.enemy.name;
+    document.getElementById("eh").innerText = `${this.enemy.hp}/${this.enemy.hp}`;
+    document.getElementById("eh-bar").style.width = "100%";
+    document.getElementById("clog").innerText = `遭遇野生${this.enemy.name}，战斗开始！`;
+  },
+  attackEnemy(){
+    AudioManage.play("hit");
+    let atkVal = this.player.atk + (this.equip.weapon?.atk||0);
+    let defVal = this.player.df + (this.equip.armor?.df||0) + (this.equip.helmet?.df||0);
+    let hurt = Math.floor(Math.random()*6) + atkVal;
+    this.enemy.hp -= hurt;
+    document.getElementById("clog").innerText += `\n你造成了${hurt}点伤害`;
+    if(this.enemy.hp <= 0){
+      AudioManage.play("groan");
+      document.getElementById("clog").innerText += "\n成功击杀怪物！";
+      this.kill ++;
+      this.player.exp += 20;
+      if(this.player.exp >= this.player.lv * 25){
+        this.player.exp = 0;
+        this.player.lv ++;
+        this.player.atk += 2;
+        this.player.df += 1;
+        this.player.maxHp += 10;
+        this.showNotice(`恭喜升级！当前等级Lv.${this.player.lv}`);
+      }
+      setTimeout(()=>{
+        document.getElementById("combat").classList.add("hidden");
+      },800);
+      this.timeFlow();
+      this.refreshAllUI();
+      return;
+    }
+    AudioManage.play("attack");
+    let enemyHurt = Math.max(1, this.enemy.atk - defVal);
+    this.player.hp = Math.max(0, this.player.hp - enemyHurt);
+    document.getElementById("clog").innerText += `\n你受到${enemyHurt}点伤害`;
+    document.getElementById("eh").innerText = `${this.enemy.hp}/${this.enemy.hp + enemyHurt}`;
+    document.getElementById("eh-bar").style.width = `${this.enemy.hp / (this.enemy.hp + enemyHurt) * 100}%`;
+    this.refreshAllUI();
+  },
+  gameOver(){
+    alert("你没能在末日活下去，游戏结束！");
+    localStorage.removeItem("gameSave_" + AccountSystem.currentUser);
+    location.reload();
+  },
+  showNotice(text){
+    let noticeDom = document.createElement("div");
+    noticeDom.className = "notice";
+    noticeDom.innerText = text;
+    document.body.appendChild(noticeDom);
+    setTimeout(()=>noticeDom.remove(),2000);
+  },
+  saveGameData(){
+    let saveKey = "gameSave_" + AccountSystem.currentUser;
+    localStorage.setItem(saveKey, JSON.stringify(this));
+    this.showNotice("存档保存成功！");
+  },
+  loadGameData(){
+    let saveKey = "gameSave_" + AccountSystem.currentUser;
+    let saveStr = localStorage.getItem(saveKey);
+    if(saveStr){
+      Object.assign(this, JSON.parse(saveStr));
+    }
+  },
+  resetNewGame(){
+    this.player = {hp:100,maxHp:100,en:100,hu:100,th:100,inf:0,lv:1,exp:10,atk:10,df:3};
+    this.item = {food:5,water:5,medicine:3,material:8};
+    this.base = {lv:0,def:0,maxDef:50,unlocked:false};
+    this.inventory = [{type:"weapon",name:"棒球棍",atk:5},{type:"armor",name:"布衣",df:1}];
+    this.equip = {weapon:null,armor:null,helmet:null};
+    this.day = 1;
+    this.time = "morning";
+    this.questStep = 0;
+    this.kill = 0;
+    this.loc = "hospital";
+    this.addLog("全新的末日生存旅程开始了");
+    this.refreshAllUI();
+  }
+};
+
+// ========== 绑定所有点击事件 ==========
+// 账号功能按钮
+document.getElementById("regBtn").onclick = ()=>AccountSystem.register();
+document.getElementById("loginBtn").onclick = ()=>AccountSystem.login();
+
+// 开始页跳转游戏
+document.getElementById("newGameBtn").onclick = ()=>{
+  document.getElementById("start-page").classList.add("hidden");
+  document.getElementById("game-main").classList.remove("hidden");
+  AudioManage.play("heartbeat");
+  AudioManage.play("bgm");
+  SurviveGame.resetNewGame();
+};
+document.getElementById("continueGameBtn").onclick = ()=>{
+  document.getElementById("start-page").classList.add("hidden");
+  document.getElementById("game-main").classList.remove("hidden");
+  AudioManage.play("heartbeat");
+  AudioManage.play("bgm");
+  SurviveGame.loadGameData();
+  SurviveGame.refreshAllUI();
+};
+
+// 游戏功能按钮
+document.getElementById("build-base").onclick = ()=>SurviveGame.buildSafeHouse();
+document.getElementById("up-base").onclick = ()=>SurviveGame.upgradeBaseDef();
+document.getElementById("search").onclick = ()=>SurviveGame.searchResource();
+document.getElementById("fight").onclick = ()=>SurviveGame.startFight();
+document.getElementById("atk").onclick = ()=>SurviveGame.attackEnemy();
+document.getElementById("flee").onclick = ()=>{
+  document.getElementById("combat").classList.add("hidden");
+  SurviveGame.addLog("选择逃离战场，保全自身");
+};
+document.getElementById("save").onclick = ()=>SurviveGame.saveGameData();
+document.getElementById("rest").onclick = ()=>{
+  if(SurviveGame.item.food < 1 || SurviveGame.item.water < 1) return SurviveGame.showNotice("缺少食物或饮用水，无法休息！");
+  SurviveGame.item.food --;
+  SurviveGame.item.water --;
+  SurviveGame.player.hp = Math.min(SurviveGame.player.maxHp, SurviveGame.player.hp + 20);
+  SurviveGame.player.en = 100;
+  SurviveGame.addLog("休整一晚，恢复生命值与体力");
+  SurviveGame.timeFlow();
+};
+
+// 制作台功能
+document.getElementById("craft").onclick = ()=>document.getElementById("craft-ui").classList.remove("hidden");
+document.getElementById("craft-close").onclick = ()=>document.getElementById("craft-ui").classList.add("hidden");
+document.getElementById("make-bat").onclick = ()=>{
+  if(SurviveGame.item.material <5) return SurviveGame.showNotice("材料不足！");
+  SurviveGame.item.material -=5;
+  SurviveGame.inventory.push({type:"weapon",name:"棒球棍",atk:5});
+  SurviveGame.addLog("手工制作了棒球棍武器");
+  SurviveGame.refreshAllUI();
+};
+document.getElementById("make-knife").onclick = ()=>{
+  if(SurviveGame.item.material <8) return SurviveGame.showNotice("材料不足！");
+  SurviveGame.item.material -=8;
+  SurviveGame.inventory.push({type:"weapon",name:"菜刀",atk:8});
+  SurviveGame.addLog("手工制作了锋利菜刀");
+  SurviveGame.refreshAllUI();
+};
+document.getElementById("make-armor").onclick = ()=>{
+  if(SurviveGame.item.material <10) return SurviveGame.showNotice("材料不足！");
+  SurviveGame.item.material -=10;
+  SurviveGame.inventory.push({type:"armor",name:"简易护甲",df:2});
+  SurviveGame.addLog("手工缝制了简易护甲");
+  SurviveGame.refreshAllUI();
+};
+document.getElementById("make-helmet").onclick = ()=>{
+  if(SurviveGame.item.material <6) return SurviveGame.showNotice("材料不足！");
+  SurviveGame.item.material -=6;
+  SurviveGame.inventory.push({type:"helmet",name:"防护头盔",df:1});
+  SurviveGame.addLog("组装制作了防护头盔");
+  SurviveGame.refreshAllUI();
+};
+
+// 地图切换功能
+document.getElementById("map").onclick = ()=>document.getElementById("map-ui").classList.remove("hidden");
+document.getElementById("map-close").onclick = ()=>document.getElementById("map-ui").classList.add("hidden");
+document.querySelectorAll("#map-ui button").forEach(btn=>{
+  btn.onclick = ()=>{
+    let locMap = {hospital:"废弃医院",supermarket:"超市废墟",school:"废弃学校",gas:"荒芜加油站"};
+    SurviveGame.loc = btn.dataset;
+    document.getElementById("loc").innerText = locMap[btn.dataset];
+    document.getElementById("map-ui").classList.add("hidden");
+    SurviveGame.addLog(`前往新区域：${locMap[btn.dataset]}`);
+    SurviveGame.timeFlow();
+  }
+});
+</script>
+</body>
+</html>
+
